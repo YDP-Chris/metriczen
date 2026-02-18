@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAuth Callback - MetricZen</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f9fafb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 400px;
+        }
+        .spinner {
+            border: 4px solid #f3f4f6;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .error {
+            color: #dc2626;
+            margin-top: 20px;
+        }
+        .success {
+            color: #16a34a;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="spinner"></div>
+        <h2>Connecting your account...</h2>
+        <p>Please wait while we complete the authentication process.</p>
+        <div id="message"></div>
+    </div>
+
+    <script>
+        (function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const error = urlParams.get('error');
+            const state = urlParams.get('state');
+
+            const messageDiv = document.getElementById('message');
+
+            if (error) {
+                messageDiv.innerHTML = `
+                    <div class="error">
+                        <p><strong>Authentication failed:</strong></p>
+                        <p>${error === 'access_denied' ? 'You denied access to the application.' : 'An error occurred during authentication.'}</p>
+                    </div>
+                `;
+
+                // Notify parent window of error
+                if (window.opener) {
+                    window.opener.postMessage({
+                        type: 'oauth_error',
+                        error: error,
+                        platform: state
+                    }, window.location.origin);
+                    setTimeout(() => window.close(), 2000);
+                }
+                return;
+            }
+
+            if (code && state) {
+                messageDiv.innerHTML = `
+                    <div class="success">
+                        <p>Authentication successful!</p>
+                        <p>Connecting to ${state.replace('-', ' ')}...</p>
+                    </div>
+                `;
+
+                // Notify parent window of success
+                if (window.opener) {
+                    window.opener.postMessage({
+                        type: 'oauth_success',
+                        code: code,
+                        platform: state
+                    }, window.location.origin);
+                    setTimeout(() => window.close(), 1000);
+                } else {
+                    // Direct navigation flow - redirect back to main app
+                    setTimeout(() => {
+                        window.location.href = `/?code=${code}&state=${state}`;
+                    }, 1500);
+                }
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="error">
+                        <p>Invalid callback parameters. Please try again.</p>
+                    </div>
+                `;
+            }
+        })();
+    </script>
+</body>
+</html>
